@@ -1,0 +1,61 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Psychic Detective"
+id = "SLUS-00165"
+players = 1
+exe = "disc/SLUS_001.65"
+# Three-disc set. These are local cue sheets that scripts/setup.ps1 writes from
+# YOUR images (their FILE lines point at your .bin tracks); disc/ is gitignored.
+discs = [
+    "disc/Psychic Detective (USA) (Disc 1).cue",
+    "disc/Psychic Detective (USA) (Disc 2).cue",
+    "disc/Psychic Detective (USA) (Disc 3).cue",
+]
+disc_serials = ["SLUS-00165", "SLUS-00166", "SLUS-00167"]
+load_address = "0x80010000"
+entry_pc = "0x800129CC"
+text_size = "0x00066000"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Psychic Detective (USA) (Disc 1).bin"
+cue_name = "Psychic Detective (USA) (Disc 1).cue"
+boot_exe = "SLUS_001.65"
+known_sizes = [735333984]
+known_md5 = [
+  "33ad31cf57fedbfc7529346e7951454f",
+]
+known_sha1 = [
+  "6bb69d1857da4a687ad520f5a444669082609133",
+]
+known_crc32 = [
+  "597fe3f3",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "Psychic Detective"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+[controller]
+default_mode = "digital"
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "eb308affd1e31ff615753df577ea3828b4d972c8c2401dbdfc512cd0276fab30"

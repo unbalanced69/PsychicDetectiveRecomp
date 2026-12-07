@@ -1,0 +1,13 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "PsychicDetective",
+  "system": "PS1",
+  "type": "recomp",
+  "toolchain": "psxrecomp",
+  "status": "exploring",
+  "project": "PsychicDetectiveRecomp",
+  "original": {
+    "region": "USA",
+    "serial": "SLUS-00165"
+  }
+}

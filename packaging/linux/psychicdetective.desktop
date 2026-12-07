@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=PsychicDetective
+Exec=PsychicDetective_Recompiled
+Icon=psychicdetective
+Categories=Game;
+Terminal=false
