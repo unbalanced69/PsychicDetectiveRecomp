@@ -1,0 +1,47 @@
+Psychic Detective Recompiled @VERSION@ - build kit for Windows 10/11 x64
+
+This kit contains NO game code and NO game data. It builds a native PC
+version of Psychic Detective from YOUR OWN copy of the discs.
+
+You need
+  - Your Psychic Detective (USA) disc images (SLUS-00165 to SLUS-00167),
+    all three, each as .cue + .bin.
+  - About 3 GB of free disk space, 16 GB of RAM and, the first time, an
+    internet connection (the build tools, about 200 MB, are downloaded
+    once).
+
+Build (once)
+  1. Unzip this folder somewhere with a short path, for example
+     C:\Games\PsychicDetective (no OneDrive or Program Files folders).
+  2. Double-click "Build Psychic Detective.bat".
+  3. When asked, select all three .cue files at once (hold Ctrl and click
+     each; the order does not matter). The discs are checked, the game code
+     is recompiled from Disc 1 and built. This takes a few minutes.
+
+Play
+  Double-click the "Psychic Detective" shortcut (in this folder, and on
+  your desktop if you said yes). It starts
+  PsychicDetective\PsychicDetective_Recompiled.exe. The PsychicDetective
+  folder holds everything the game needs and your settings. It contains
+  code compiled from your discs: keep it for yourself. The game plays its
+  movies and sound from your disc images, so keep them where they are.
+  The launcher opens first: set up controls and display options there.
+  START pauses a movie (Cross restarts it, START continues).
+
+Wide screens
+  Mods page, "Ambient Side Fill": fills the black side bars with a soft,
+  darkened glow of the picture. The game itself stays 4:3 (every screen
+  is a flat 2D layout).
+
+Saves
+  Memory cards are standard 128 KB .mcd files (emulators can read them) in
+  %APPDATA%\psychic-detective-recomp. Use the shortcut: it tells the game
+  to keep them there.
+
+Updating
+  Unzip a newer kit into a new folder and run "Build Psychic Detective.bat"
+  again. Memory cards stay in %APPDATA%. To keep your settings too, first
+  copy the old kit's PsychicDetective folder into the new kit folder; the
+  build keeps your settings and replaces only the game files.
+
+More: README.md, or https://github.com/unbalanced69/PsychicDetectiveRecomp

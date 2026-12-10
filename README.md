@@ -22,12 +22,47 @@ copy of the game.
 | Memory card saves | not yet tested |
 | Discs 2 and 3 | the build plays all three (same executable); reaching a disc change not yet tested |
 | Long unattended soak | 100,000-frame run (see `work` notes) |
+| Wide / ultrawide screens | 4:3 picture (flat 2D layout); optional Ambient Side Fill for the bars, tested at 21:9 and 32:9 |
 | Fullscreen | Alt+Enter / Ctrl+F |
 | Platforms | Windows 10/11 x64 only so far |
 
 All three discs carry the same executable (`SLUS_001.65` to `SLUS_001.67` are
 byte-identical), so one build plays the whole set. The game streams its video
 clips (`.MDC`), XA audio and pictures from the disc image at run time.
+
+## Quick start: release kit (Windows 10/11 x64)
+
+The [Releases](https://github.com/unbalanced69/PsychicDetectiveRecomp/releases)
+page has a build kit, `PsychicDetective-<version>-windows-kit.zip`. Like this
+repository it holds no game code; it builds the game from your discs without
+Git or any manual setup.
+
+1. Unzip it to a short path, for example `C:\Games\PsychicDetective`.
+2. Run **Build Psychic Detective.bat** and select all three `.cue` files at
+   once (hold Ctrl; any order, see the disc requirements below). The first run
+   downloads the RetroPorting toolchain (about 200 MB, checked by SHA-256)
+   into the kit's `toolchain\` folder, then runs `scripts\setup.ps1`.
+3. Start the game with the **Psychic Detective** shortcut the build made (in
+   the kit folder, and on the desktop if you said yes).
+
+The build copies just what the game needs into the kit's `PsychicDetective\`
+folder (`scripts\make_play_folder.ps1`); your settings live there, and the
+shortcut keeps memory cards in `%APPDATA%\psychic-detective-recomp\`. Running
+the build again replaces the game files and keeps your settings. The folder
+holds code compiled from your discs: it is for your own use, do not share it.
+
+### Publishing a release (maintainers)
+
+1. Bump `VERSION` and commit.
+2. Tag `v<VERSION>` and push the tag. `.github/workflows/release.yml` checks
+   out the repo with its submodules, runs `scripts/package_kit.py` (which
+   refuses to package anything that looks like game data) and publishes the
+   kit zip as a GitHub Release. Running the workflow by hand from the Actions
+   tab builds the zip as a workflow artifact without releasing.
+
+`python scripts/package_kit.py` builds the same zip locally into `dist\`.
+
+The rest of this file is for building from a git checkout.
 
 ## Requirements (Windows 10/11 x64)
 
@@ -59,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 "D:\Games\Psychic Det
 release, extracts the executable into `disc\` and checks its SHA-1,
 recompiles it into `generated\`, builds the game into `build-release\`, and
 records where your discs are so the game can stream from them and switch
-discs. Discs 2 and 3 are optional at setup time; pass the discs in order. All
+discs. Discs 2 and 3 are optional at setup time, in any order. All
 of those folders are gitignored.
 
 | Variable | Effect |
@@ -125,6 +160,21 @@ variables for tracing are listed in `psxrecomp\docs`.
 
 Volume, internal resolution, filtering and similar settings live in the
 launcher and persist in `settings.toml` beside the executable.
+
+## Widescreen and ultrawide screens
+
+Psychic Detective can't be shown wider than 4:3. Every screen is a flat
+320×240 layout: the psychic-frame artwork, the character portraits and icons,
+and the movie window inside it, all drawn in 2D. Apart from the short 3D logo
+at start-up the game draws no 3D scene, so there is nothing beyond the
+picture's edges to reveal, and the framework's widescreen mode has nothing to
+widen.
+
+On a wide or ultrawide screen, turn on **Ambient Side Fill** (group Visual) in
+the launcher's mod settings. Instead of black bars, the sides show a soft,
+darkened glow of the current picture, and the picture itself stays exact. Its
+**Brightness** option is Dim, Medium or Bright. It needs the OpenGL renderer,
+which is the default. Tested at 21:9 and 32:9.
 
 ## Contributing
 
