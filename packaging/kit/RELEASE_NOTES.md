@@ -6,4 +6,8 @@
 
 Or let [RecompLauncher](https://recomplauncher.com/game/psychicdetectiverecomp) do all of that (Windows only).
 
+**New in 0.1.2**
+
+- Building by double-click also works in folders with accented or non-English letters (for example `C:\Users\José`). 0.1.1 fixed this only for RecompLauncher.
+
 Git and other installs are not needed. Updating: see `START_HERE.txt` to keep your settings.
