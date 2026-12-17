@@ -1,0 +1,108 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Psychic Detective Recompiled",
+  "repo": "unbalanced69/PsychicDetectiveRecomp",
+  "inputs": [
+    {
+      "id": "disc1",
+      "role": "disc",
+      "label": "Disc 1 of Psychic Detective (USA, SLUS-00165): pick its .cue file, with the .bin beside it.",
+      "help": "The game is built from this disc on your PC, and plays its movies and sound from all three. Keep them where they are.",
+      "formats": [{ "type": "file", "extensions": ["cue"] }],
+      "check": { "ids": ["SLUS-00165"] },
+      "dumps": [{ "name": "USA, Disc 1", "size": 735333984, "crc32": "597fe3f3" }]
+    },
+    {
+      "id": "disc2",
+      "role": "disc",
+      "label": "Disc 2 of Psychic Detective (USA, SLUS-00166): pick its .cue file, with the .bin beside it.",
+      "formats": [{ "type": "file", "extensions": ["cue"] }],
+      "check": { "ids": ["SLUS-00166"] },
+      "dumps": [{ "name": "USA, Disc 2", "size": 513505104, "crc32": "8dd903d4" }]
+    },
+    {
+      "id": "disc3",
+      "role": "disc",
+      "label": "Disc 3 of Psychic Detective (USA, SLUS-00167): pick its .cue file, with the .bin beside it.",
+      "formats": [{ "type": "file", "extensions": ["cue"] }],
+      "check": { "ids": ["SLUS-00167"] },
+      "dumps": [{ "name": "USA, Disc 3", "size": 644791392, "crc32": "14f36418" }]
+    }
+  ],
+  "prepare": {
+    "program": ["Build Psychic Detective.bat"],
+    "args": ["-RecompLauncher", "-Disc1", "{input:disc1}", "-Disc2", "{input:disc2}", "-Disc3", "{input:disc3}"],
+    "label": "Building Psychic Detective from your discs (a few minutes; the first time it also downloads the build tools, about 200 MB)",
+    "done": [
+      "{install}/PsychicDetective/PsychicDetective_Recompiled.exe",
+      "{install}/PsychicDetective/recomplauncher-build.txt"
+    ]
+  },
+  "start": {
+    "program": ["PsychicDetective/PsychicDetective_Recompiled.exe"],
+    "args": ["--no-launcher", "--disc", "{input:disc1}", "--memcard-dir", "{data}/saves"],
+    "env": {
+      "RECOMP_UI_KEYBOARD_PROFILES_DIR": "{data}/keyboard-profiles",
+      "RETCOMM_TOOLCHAIN_SKIP_UPDATE": "1",
+      "PSX_VK_PIPELINE_CACHE_DIR": "{data}/cache/vulkan"
+    }
+  },
+  "saves": [
+    "{data}/saves",
+    "{data}/keyboard-profiles",
+    "{install}/PsychicDetective/settings.toml",
+    "{install}/PsychicDetective/input.ini",
+    "{install}/PsychicDetective/keybinds.ini",
+    "{install}/PsychicDetective/mods/state.toml"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{install}/PsychicDetective/settings.toml" }],
+      "new": { "settings_format": "2" }
+    }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen",
+      "label": "Window",
+      "help": "Alt+Enter switches while you play.",
+      "choices": [
+        { "label": "Windowed", "set": { "video/fullscreen": "0" } },
+        { "label": "Full screen", "set": { "video/fullscreen": "1" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "slider": { "key": "audio/volume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "audio/volume": "100" }
+    },
+    {
+      "id": "own_launcher",
+      "label": "Psychic Detective's own window",
+      "in": "args",
+      "help": "It has controls, video options and mods, such as the side fill for wide screens.",
+      "choices": [
+        { "label": "Skip it", "args": [] },
+        { "label": "Show it first", "args": ["--launcher"] }
+      ]
+    }
+  ],
+  "folders": {
+    "game": [{ "path": "{install}/PsychicDetective" }],
+    "saves": [{ "path": "{data}/saves" }],
+    "mods": [{ "path": "{install}/PsychicDetective/mods" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Memory Cards Folder", "open": "saves" },
+    { "id": "mods", "label": "Open Mods Folder", "open": "mods" }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "opengl": "3.3" } }
+  }
+}
