@@ -1,5 +1,7 @@
 # Psychic Detective — Recompiled
 
+<a href="https://recomplauncher.com/game/psychicdetectiverecomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native PC build of *Psychic Detective* (PlayStation, USA, 1995, 3 discs,
 SLUS-00165 to SLUS-00167; Colossal Pictures / Electronic Arts). The game's MIPS
 executable is statically recompiled to C by
@@ -33,7 +35,7 @@ clips (`.MDC`), XA audio and pictures from the disc image at run time.
 ## Quick start: release kit (Windows 10/11 x64)
 
 The [Releases](https://github.com/unbalanced69/PsychicDetectiveRecomp/releases)
-page has a build kit, `PsychicDetective-<version>-windows-kit.zip`. Like this
+page has a build kit, `PsychicDetective-<version>-Windows-x64-kit.zip`. Like this
 repository it holds no game code; it builds the game from your discs without
 Git or any manual setup.
 
@@ -50,6 +52,23 @@ folder (`scripts\make_play_folder.ps1`); your settings live there, and the
 shortcut keeps memory cards in `%APPDATA%\psychic-detective-recomp\`. Running
 the build again replaces the game files and keeps your settings. The folder
 holds code compiled from your discs: it is for your own use, do not share it.
+
+### With RecompLauncher (Windows only)
+
+[RecompLauncher](https://recomplauncher.com/game/psychicdetectiverecomp) can
+do all of this: it installs the kit, asks for your three `.cue` files, builds
+the game without a window (the first time it downloads the same toolchain, and
+the build fetches the source of one library, libwebp) and starts it. It reads `recomplauncher.json`, which every kit carries. Differences
+from the steps above:
+
+- Memory cards go in RecompLauncher's folder for the game
+  (`recompdata\saves`), not `%APPDATA%`. To bring old saves along, use **Open
+  Memory Cards Folder** on the game's page and copy your `.mcd` files in.
+- No shortcuts are made, and an update rebuilds the game by itself.
+- Keep your disc images where they are: the game plays its movies from them.
+
+The build uses PowerShell and a Windows toolchain. Linux, Proton and the Steam
+Deck are untested.
 
 ### Publishing a release (maintainers)
 
