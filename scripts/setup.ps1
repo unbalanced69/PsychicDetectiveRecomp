@@ -13,6 +13,9 @@
 #   JOBS                     build parallelism (default: one job per 4 GB of RAM, capped at cores)
 #   PD_SKIP_VERIFY=1       skip SHA-1 checks (other disc revisions; untested)
 #   BUILD_DIR                build directory (default build-release; gitignored)
+#
+# Exit codes: 0 built, 1 failed, 11/12/13 the first/second/third image given
+# is not a usable disc of the known release.
 [CmdletBinding()]
 param([Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)][string[]]$Cue)
 
@@ -32,7 +35,7 @@ $ExeSha1 = "6ddfad8c52cb2b2f354a90ba9049e41dcd3f8d76"
 $KnownExeSha1 = @{ "SLUS_001.65" = $ExeSha1; "SLUS_001.66" = $ExeSha1; "SLUS_001.67" = $ExeSha1 }
 
 function Step([string]$m) { Write-Host "== $m ==" -ForegroundColor Cyan }
-function Fail([string]$m) { Write-Host "setup: $m" -ForegroundColor Red; exit 1 }
+function Fail([string]$m, [int]$code = 1) { Write-Host "setup: $m" -ForegroundColor Red; exit $code }
 function Run([string]$exe, [string[]]$argv) {
     & $exe @argv
     if ($LASTEXITCODE -ne 0) { Fail "$exe $($argv -join ' ') exited $LASTEXITCODE" }
@@ -54,12 +57,6 @@ $env:RETCOMM_PYTHON = "$tc\python\python.exe"
 $env:PYTHONHOME = $null; $env:PYTHONPATH = $null; $env:PYTHONNOUSERSITE = "1"
 $env:ZLIB_ROOT = "$tc\deps"; $env:SDL3_DIR = "$tc\deps\lib\cmake\SDL3"
 $Python = "$tc\python\python.exe"
-# bash runs the framework's build scripts: Git for Windows' bash if installed,
-# else the toolchain's busybox one (release kits need no Git install).
-if (-not (Get-Command bash -ErrorAction SilentlyContinue) -and (Test-Path "$tc\busybox\bin\bash.exe")) {
-    $env:Path = "$env:Path;$tc\busybox\bin"
-}
-if (-not (Get-Command bash -ErrorAction SilentlyContinue)) { Fail "bash not found (install Git for Windows)" }
 
 $jobs = $env:JOBS
 if (-not $jobs) {
@@ -83,26 +80,34 @@ if ($env:PSXRECOMP_FRAMEWORK) {
         Run git @("-C", $Root, "submodule", "update", "--init", "--recursive")
     }
 }
-Run bash @("$Fw/tools/ci/build_emitters.sh".Replace("\", "/"), "--jobs", "$jobs")
+# The recompiler itself, as the framework's tools/ci/build_emitters.sh builds
+# it, but without bash: players may not have Git, the toolchain's busybox bash
+# cannot run that script, and Git's bash hands CMake /e/... paths when a folder
+# name starts with "~".
+$tcFwd = $tc.Replace("\", "/")
+Run "$tc\bin\cmake.exe" @("-S", "$Fw\recompiler".Replace("\", "/"), "-B", "build-recompiler", "-G", "Ninja",
+    "-DCMAKE_BUILD_TYPE=Release", "-DPSXRECOMP_STATIC_CLI=ON",
+    "-DCMAKE_C_COMPILER=$tcFwd/bin/clang.exe", "-DCMAKE_CXX_COMPILER=$tcFwd/bin/clang++.exe")
+Run "$tc\bin\cmake.exe" @("--build", "build-recompiler", "--target", "psxrecomp-game", "psxrecomp-bios", "-j$jobs")
 
 # --- discs ----------------------------------------------------------------
 # Recognise each image by its data track, so the cues may come in any order.
 if ($Cue.Count -gt 3) { Fail "at most three discs (got $($Cue.Count))" }
 $Slots = @($null, $null, $null)
 for ($i = 0; $i -lt $Cue.Count; $i++) {
-    if (-not (Test-Path -LiteralPath $Cue[$i])) { Fail "cue not found: $($Cue[$i])" }
+    if (-not (Test-Path -LiteralPath $Cue[$i])) { Fail "cue not found: $($Cue[$i])" (11 + $i) }
     $abs = (Resolve-Path -LiteralPath $Cue[$i]).Path
     $trackLine = Select-String -LiteralPath $abs -Pattern 'FILE\s+"(.+)"' | Select-Object -First 1
-    if (-not $trackLine) { Fail "no FILE line in $abs" }
+    if (-not $trackLine) { Fail "no FILE line in $abs" (11 + $i) }
     $bin = Join-Path (Split-Path -Parent $abs) $trackLine.Matches[0].Groups[1].Value
-    if (-not (Test-Path -LiteralPath $bin)) { Fail "data track missing: $bin" }
+    if (-not (Test-Path -LiteralPath $bin)) { Fail "data track missing: $bin" (11 + $i) }
     if ($skip) { $Slots[$i] = $abs; continue }
     Step "Identify $(Split-Path -Leaf $abs)"
     Write-Host "  hashing data track (SHA-1)..."
     $h = (Get-FileHash -LiteralPath $bin -Algorithm SHA1).Hash.ToLower()
     $slot = [array]::IndexOf($KnownTrackSha1, $h)
-    if ($slot -lt 0) { Fail "$abs is not a disc of the known USA release (data track SHA-1 $h). Set PD_SKIP_VERIFY=1 to try anyway." }
-    if ($Slots[$slot]) { Fail "Disc $($slot + 1) was given twice: $($Slots[$slot]) and $abs" }
+    if ($slot -lt 0) { Fail "$abs is not a disc of the known USA release (data track SHA-1 $h). Set PD_SKIP_VERIFY=1 to try anyway." (11 + $i) }
+    if ($Slots[$slot]) { Fail "Disc $($slot + 1) was given twice: $($Slots[$slot]) and $abs" (11 + $i) }
     $Slots[$slot] = $abs
     Write-Host "  Disc $($slot + 1) OK"
 }

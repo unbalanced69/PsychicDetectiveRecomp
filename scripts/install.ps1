@@ -7,12 +7,22 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\install.ps1 [-Cue "C:\...\Disc 1.cue","...Disc 2.cue",...]
 #     -NoPause   do not wait for Enter at the end (unattended runs)
+#     -RecompLauncher -Disc1 <cue> -Disc2 <cue> -Disc3 <cue>
+#                RecompLauncher's setup step (recomplauncher.json "prepare"): no
+#                window or questions, "progress <0-1> <text>" lines,
+#                "wrong-input disc<N> <reason>" for a wrong disc, no shortcuts,
+#                and "progress 1 Already built" when this kit was already built
+#                from these discs.
 #
 # Environment:
 #   PSXRECOMP_TOOLCHAIN_DIR  use this toolchain instead of finding or downloading one
 #   JOBS                     build parallelism (setup.ps1 picks one per 4 GB of RAM)
 [CmdletBinding()]
-param([string[]]$Cue, [switch]$NoPause)
+param(
+    [Parameter(Position = 0)][string[]]$Cue,
+    [switch]$NoPause,
+    [switch]$RecompLauncher, [string]$Disc1, [string]$Disc2, [string]$Disc3
+)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"   # Invoke-WebRequest is very slow with the progress bar
@@ -26,6 +36,15 @@ $TcUrl = "https://github.com/RetroPortingToolKit/RetroPorting-Toolchains/release
 $TcSha256 = "28da9742385e7ff875b3d9311e8ed89dbdc84f27b6ecba2bc0d0acc11f6d2b4d"
 $TcSize = 209497009
 
+if ($RecompLauncher) { $NoPause = $true }
+# UTF-8 console: CMake writes its post-build.bat in UTF-8, which cmd.exe reads in
+# the console's code page (the build fails in folders with accented letters
+# otherwise), and RecompLauncher reads UTF-8.
+try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }
+function Progress([double]$at, [string]$m) {
+    if ($RecompLauncher) { [Console]::Out.WriteLine(("progress {0} {1}" -f $at.ToString("0.###", [Globalization.CultureInfo]::InvariantCulture), $m)) }
+}
+function Fail-Disc([int]$n, [string]$why) { [Console]::Out.WriteLine("wrong-input disc$n $why"); exit 3 }
 function Step([string]$m) { Write-Host "== $m ==" -ForegroundColor Cyan }
 function Fail([string]$m) {
     Write-Host "install: $m" -ForegroundColor Red
@@ -40,6 +59,52 @@ Write-Host "(USA) disc images, all three as .cue + .bin, and builds the game on 
 Write-Host "PC (a few minutes)."
 Write-Host ""
 
+# --- already built? (RecompLauncher) ----------------------------------------
+# RecompLauncher runs this step again after every release it installs. The
+# stamp says which kit and discs PsychicDetective\ was built from; it is
+# removed before a build starts and written only when one ends.
+$Play = Join-Path $Root "PsychicDetective"
+$Stamp = Join-Path $Play "recomplauncher-build.txt"
+if ($RecompLauncher) {
+    Progress 0 "Checking the discs"
+    $Cue = @($Disc1, $Disc2, $Disc3)
+    $kitVer = Join-Path $Root "kit-version.txt"
+    $ver = if (Test-Path -LiteralPath $kitVer) { (Get-Content -Raw -LiteralPath $kitVer).Trim() } else { "no kit-version.txt" }
+    # The folder counts too: the build and the play folder hold full paths.
+    $ver += "`nin $Root"
+    $StampText = $ver
+    for ($i = 0; $i -lt 3; $i++) {
+        $c = $Cue[$i]
+        if (-not $c -or $c -notmatch '\.cue$' -or -not (Test-Path -LiteralPath $c -PathType Leaf)) {
+            Fail-Disc ($i + 1) "Pick the .cue file of Disc $($i + 1), with its .bin beside it."
+        }
+        $item = Get-Item -LiteralPath $c
+        $Cue[$i] = $item.FullName
+        $StampText += "`ndisc$($i + 1) $($item.FullName) $($item.Length) $($item.LastWriteTimeUtc.Ticks)"
+    }
+    if ((Test-Path -LiteralPath (Join-Path $Play "PsychicDetective_Recompiled.exe")) -and (Test-Path -LiteralPath $Stamp) -and
+        ([IO.File]::ReadAllText($Stamp) -eq $StampText)) {
+        Progress 1 "Already built"
+        exit 0
+    }
+    if (Test-Path -LiteralPath $Stamp) { Remove-Item -LiteralPath $Stamp -Force }
+    # The compiler cache would go to %LOCALAPPDATA%: keep it in the launcher's folder.
+    $data = if ($env:RECOMPLAUNCHER_DATA) { $env:RECOMPLAUNCHER_DATA } else { Join-Path $Root "recompdata" }
+    $env:CCACHE_DIR = Join-Path $data "cache\ccache"
+    # Every file in a kit zip has the same date, so after an update Ninja would
+    # not see which sources changed: build another kit version (or a moved folder) from
+    # scratch. A build of this version that was stopped halfway carries on.
+    $BuiltFrom = Join-Path $Root "build-release\kit-version.txt"
+    if (-not (Test-Path -LiteralPath $BuiltFrom) -or [IO.File]::ReadAllText($BuiltFrom) -ne $ver) {
+        foreach ($d in "build-release", "build-recompiler", "generated") {
+            $p = Join-Path $Root $d
+            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+        }
+        New-Item -ItemType Directory -Force (Split-Path -Parent $BuiltFrom) | Out-Null
+        [IO.File]::WriteAllText($BuiltFrom, $ver)
+    }
+}
+
 # --- file dates -----------------------------------------------------------
 # A zip made in another time zone can unpack with dates in the future; CMake
 # and Ninja then re-run configure forever ("Re-running CMake..."). Bring any
@@ -52,6 +117,7 @@ foreach ($f in $future) { try { $f.LastWriteTime = $now } catch { } }
 Write-Host "  $($future.Count) file(s) had future dates"
 
 # --- toolchain ------------------------------------------------------------
+Progress 0.02 "Getting the build tools (about 200 MB the first time)"
 Step "Toolchain"
 function Test-Toolchain([string]$d) { $d -and (Test-Path "$d\bin\cmake.exe") -and (Test-Path "$d\python\python.exe") }
 $tc = $null
@@ -78,6 +144,7 @@ if ($tc) {
     $h = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
     if ($h -ne $TcSha256) { Remove-Item $zip -Force; Fail "toolchain download is corrupt (SHA-256 $h). Run again." }
     Write-Host "  unpacking..."
+    Progress 0.1 "Unpacking the build tools"
     $tmp = Join-Path $Root "toolchain-unpack"
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
     Expand-Archive -LiteralPath $zip -DestinationPath $tmp
@@ -124,15 +191,45 @@ if ($Cue.Count -lt 3) {
 }
 
 # --- recompile and build ------------------------------------------------
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "setup.ps1") @Cue
+if ($RecompLauncher) {
+    # setup.ps1's steps and Ninja's "[12/345]" counts, as RecompLauncher's progress.
+    $from = 0.15; $to = 0.3; $what = "Building the recompiler"
+    Progress $from $what
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "setup.ps1") @Cue | ForEach-Object {
+        $line = "$_"
+        $line
+        if ($line -match '^== (.+) ==$') {
+            $new = switch -Regex ($Matches[1]) {
+                '^Identify'  { @(0.3, 0.35, "Checking the discs") }
+                '^Recompile' { @(0.35, 0.4, "Recompiling the game") }
+                '^Build'     { @(0.4, 0.95, "Building the game") }
+            }
+            if ($new -and $new[2] -ne $what) { $from, $to, $what = $new; Progress $from $what }
+        } elseif ($line -match '^\[(\d+)/(\d+)\]' -and [int]$Matches[2] -gt 0) {
+            Progress ($from + ($to - $from) * [int]$Matches[1] / [int]$Matches[2]) $what
+        }
+    }
+    if ($LASTEXITCODE -ge 11 -and $LASTEXITCODE -le 13) {
+        $n = $LASTEXITCODE - 10
+        Fail-Disc $n "This is not a good copy of Psychic Detective (USA) Disc $n, or its .bin is missing."
+    }
+} else {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "setup.ps1") @Cue
+}
 if ($LASTEXITCODE -ne 0) { Fail "the build stopped (see the messages above)" }
 
 # --- tidy play folder -----------------------------------------------------
 # Only what the game needs, away from build-release's clutter. Rerunning keeps
 # the player's settings there.
 Step "Play folder"
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "make_play_folder.ps1") -Dest (Join-Path $Root "PsychicDetective")
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "make_play_folder.ps1") -Dest $Play
 if ($LASTEXITCODE -ne 0) { Fail "could not make the PsychicDetective play folder" }
+if ($RecompLauncher) {
+    # RecompLauncher starts the game itself and says where memory cards go.
+    [IO.File]::WriteAllText($Stamp, $StampText)
+    Progress 1 "Psychic Detective is built"
+    exit 0
+}
 
 # --- shortcuts to the game ------------------------------------------------
 # The exe finds its discs (disc.cfg, disc\) and game.toml beside itself. The
